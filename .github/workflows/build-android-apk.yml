@@ -43,6 +43,15 @@ jobs:
       - name: TypeScript typecheck
         run: npm run typecheck
 
+      - name: Verify Metro Android bundle
+        run: |
+          set -o pipefail
+          if ! npx expo export --platform android --output-dir /tmp/expo-export-check 2>&1 | tee metro-export.log; then
+            METRO_ERR=$(tail -n 45 metro-export.log | tr '\n' ' | ')
+            echo "::error title=Metro Export Error::${METRO_ERR}"
+            exit 1
+          fi
+
       - name: Expo Prebuild (Android)
         run: npx expo prebuild --platform android --non-interactive --clean
 
@@ -54,11 +63,9 @@ jobs:
         run: |
           chmod +x gradlew
           set -o pipefail
-          if ! ./gradlew assembleRelease --no-daemon --stacktrace 2>&1 | tee gradle-build.log; then
-            ERR_SUMMARY=$(grep -E "(FAILURE:|What went wrong:|Execution failed|error:|Exception:|Caused by:)" gradle-build.log | tail -n 25 | tr '\n' ' | ')
-            TAIL_LOG=$(tail -n 35 gradle-build.log | tr '\n' ' | ')
-            echo "::error title=Gradle Summary::${ERR_SUMMARY}"
-            echo "::error title=Gradle Tail::${TAIL_LOG}"
+          if ! ./gradlew assembleRelease --no-daemon 2>&1 | tee gradle-build.log; then
+            TAIL_LOG=$(tail -n 60 gradle-build.log | tr '\n' ' | ')
+            echo "::error title=Gradle Failure::${TAIL_LOG}"
             exit 1
           fi
 
